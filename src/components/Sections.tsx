@@ -179,7 +179,7 @@ export function MoreTools({ current }: { current: string }) {
   const tools = TOOLS.filter((t) => t.href !== current);
   return (
     <Section id="more-tools" eyebrow="More audio tools" title="Everything else your audio needs">
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map((t) => (
           <li key={t.href}>
             <a href={t.href} className="card group flex h-full flex-col p-5">

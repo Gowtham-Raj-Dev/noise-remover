@@ -123,10 +123,55 @@ function friendlyError(logs: string[]) {
   return "The media engine couldn't process this file.";
 }
 
-/** Any media file → 48 kHz stereo 16-bit WAV bytes (first audio track). */
-export function extractAudioWav(file: File, onStart?: () => void) {
+/** Any media file → 48 kHz stereo 16-bit WAV bytes (audio track `track`, 0 = first). */
+export function extractAudioWav(file: File, onStart?: () => void, track = 0) {
   onStart?.();
-  return runFFmpeg([file], "audio.wav", ([p]) => ["-i", p, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le"]);
+  return runFFmpeg([file], "audio.wav", ([p]) => ["-i", p, "-vn", "-map", `0:a:${track}`, "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le"]);
+}
+
+export type AudioTrack = { index: number; label: string };
+
+const LANGS: Record<string, string> = { eng: "English", tam: "Tamil", hin: "Hindi", tel: "Telugu", mal: "Malayalam", kan: "Kannada", ben: "Bengali", mar: "Marathi", urd: "Urdu", jpn: "Japanese", kor: "Korean", chi: "Chinese", zho: "Chinese", spa: "Spanish", fre: "French", fra: "French", ger: "German", deu: "German", ara: "Arabic", rus: "Russian", por: "Portuguese", ita: "Italian" };
+
+/** Reads the container header: duration and the list of audio tracks (language, codec, channels). */
+export async function probeMedia(file: File): Promise<{ duration: number; tracks: AudioTrack[] }> {
+  const ff = await getFFmpeg();
+  const dir = `/in${++jobId}`;
+  await ff.createDir(dir);
+  const named = new File([file], `0_${safeName(file.name)}`, { type: file.type });
+  await ff.mount("WORKERFS", { files: [named] }, dir);
+  const logs: string[] = [];
+  const logCb = (e: { message: string }) => logs.push(e.message);
+  ff.on("log", logCb);
+  try {
+    await ff.exec(["-hide_banner", "-i", `${dir}/${named.name}`]);
+  } finally {
+    ff.off("log", logCb);
+    await ff.unmount(dir).catch(() => {});
+    await ff.deleteDir(dir).catch(() => {});
+  }
+  let duration = 0;
+  const tracks: AudioTrack[] = [];
+  let last: AudioTrack | null = null;
+  for (const line of logs) {
+    const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(line);
+    if (d) duration = +d[1] * 3600 + +d[2] * 60 + +d[3];
+    const s = /Stream #\d+:\d+(?:\[[^\]]*\])?(?:\(([a-z]{2,3})\))?: (\w+): ([a-z0-9_]+)[^,]*(?:, (\d+) Hz)?(?:, ([^,]+))?/i.exec(line);
+    if (s) {
+      if (s[2] !== "Audio") {
+        last = null;
+        continue;
+      }
+      const lang = s[1] && s[1] !== "und" ? LANGS[s[1]] ?? s[1].toUpperCase() : "";
+      const ch = (s[5] || "").trim().replace("(side)", "").trim();
+      last = { index: tracks.length, label: [lang || `Track ${tracks.length + 1}`, s[3].toUpperCase(), ch].filter(Boolean).join(" · ") };
+      tracks.push(last);
+      continue;
+    }
+    const t = /^\s+title\s*:\s*(.+)$/.exec(line);
+    if (t && last && !last.label.startsWith(t[1])) last.label = `${t[1].trim()} · ${last.label}`;
+  }
+  return { duration, tracks };
 }
 
 export type OutFormat = "wav" | "mp3" | "m4a" | "ogg" | "opus" | "flac";

@@ -22,6 +22,8 @@ export function usePlayer() {
   const startedAt = useRef(0); // ctx time at which offset 0 would have played
   const pos = useRef(0); // paused position, seconds
   const range = useRef<[number, number] | null>(null);
+  const loop = useRef(false);
+  const startRef = useRef<((offset: number, which: Track) => void) | null>(null);
   const raf = useRef(0);
   const [track, setTrackState] = useState<Track>("a");
   const trackRef = useRef<Track>("a");
@@ -47,6 +49,10 @@ export function usePlayer() {
     const t = now();
     const end = range.current?.[1] ?? duration;
     if (t >= end) {
+      if (loop.current && range.current && startRef.current) {
+        startRef.current(range.current[0], trackRef.current);
+        return;
+      }
       stopSource();
       pos.current = range.current?.[0] ?? 0;
       setPlaying(false);
@@ -78,6 +84,8 @@ export function usePlayer() {
     },
     [tick],
   );
+
+  startRef.current = startAt;
 
   const load = useCallback((which: Track, a: Audio | null) => {
     if (!a) {
@@ -121,6 +129,17 @@ export function usePlayer() {
     range.current = r;
   }, []);
 
+  const setLoop = useCallback((v: boolean) => {
+    loop.current = v;
+  }, []);
+
+  /** Starts playing from `t` (seconds), even when paused. */
+  const playFrom = useCallback((t: number) => {
+    pos.current = t;
+    setTime(t);
+    startAt(t, trackRef.current);
+  }, [startAt]);
+
   const reset = useCallback(() => {
     stopSource();
     bufs.current = {};
@@ -137,5 +156,5 @@ export function usePlayer() {
     void ctx.current?.close();
   }, []);
 
-  return { load, play, pause, toggle, seek, track, setTrack, playing, time, duration, setRange, reset };
+  return { load, play, pause, toggle, seek, track, setTrack, playing, time, duration, setRange, setLoop, playFrom, reset };
 }

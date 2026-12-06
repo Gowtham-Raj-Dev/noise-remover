@@ -6,8 +6,10 @@
 - [Noise Remover](https://noiseremover.codelove.in/): AI background noise removal for audio and video, with before/after compare and MP3/WAV/M4A/FLAC/OGG/OPUS export.
 - [Voice Enhancer](https://noiseremover.codelove.in/voice-enhancer/): Noise removal, clarity EQ, leveler and loudness to −14 LUFS (YouTube) or −16 LUFS (podcasts) in one click.
 - [Video Noise Remover](https://noiseremover.codelove.in/video-noise-remover/): Clean the audio of MP4, MOV, MKV or WEBM and download the same video; the picture is copied without re-encoding.
-- [Audio Converter](https://noiseremover.codelove.in/audio-converter/): Batch convert to MP3, WAV, M4A, FLAC, OGG, OPUS; video to MP3.
-- [Audio Cutter](https://noiseremover.codelove.in/audio-cutter/): Trim, cut out a part, fade in/out, make ringtones.
+- [Audio Cutter](https://noiseremover.codelove.in/audio-cutter/): Trim, cut out, split and merge audio with zoomable waveform, fades, volume, normalize, speed, reverse; MP3/WAV/M4A/FLAC/OGG/OPUS.
+- [Audio Splitter](https://noiseremover.codelove.in/audio-splitter/): Split audio into equal parts, every N seconds, at silences or at exact points; ZIP of all parts or merge the kept parts.
+- [Audio Joiner](https://noiseremover.codelove.in/audio-joiner/): Merge MP3 and other audio files into one with drag-and-drop order, crossfade or gap, even volume, fades.
+- [Audio Converter](https://noiseremover.codelove.in/audio-converter/): Batch convert to MP3, WAV, M4A, FLAC, OGG, OPUS; video to MP3 with audio-track choice; trim, volume, EBU loudnorm, speed, fades, tags.
 
 ## Fix a problem
 - [Remove background noise from audio](https://noiseremover.codelove.in/remove-background-noise-from-audio/)

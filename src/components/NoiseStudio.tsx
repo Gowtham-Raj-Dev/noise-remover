@@ -4,16 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Check, Download, FileAudio, FileVideo, Loader2, Pause, Play, RotateCcw, Sparkles, Wand2, X, Zap, ShieldCheck, Info } from "lucide-react";
 import { Waveform } from "./Waveform";
 import { DropZone } from "./DropZone";
-import { ToggleRow, Segmented, Select, ProgressBar } from "./ui";
+import { ToggleRow, Segmented, Select, ProgressBar, Collapsible, Notice } from "./ui";
 import { decodeFile, decodeUrl, isVideoFile } from "@/lib/audio/decode";
 import { denoise, cancelDenoise } from "@/lib/audio/denoise-client";
-import { polish, normalizeLoudness, measureLufs, detectHum, type PolishOptions, type HumMode, type LoudnessTarget } from "@/lib/audio/dsp";
+import { polish, normalizeLoudness, measureLufs, detectHum, type HumMode, type LoudnessTarget } from "@/lib/audio/dsp";
 import { encodeWav } from "@/lib/audio/wav";
-import { encodeAudio, replaceVideoAudio, stopFFmpeg, FORMATS, type OutFormat } from "@/lib/audio/ffmpeg";
+import { replaceVideoAudio, stopFFmpeg, probeMedia, type OutFormat, type AudioTrack } from "@/lib/audio/ffmpeg";
+import { exportAudio, FORMAT_OPTIONS, QUALITY_OPTIONS, RATE_OPTIONS, CHANNEL_OPTIONS, isLossless, type SampleRate, type Channels } from "@/lib/audio/export";
+import { deEss, gate } from "@/lib/audio/fx";
+import { isSilent, peakOf, dbOf } from "@/lib/audio/edit";
 import { computePeaks, noiseFloorDb } from "@/lib/audio/peaks";
 import { usePlayer } from "@/lib/audio/usePlayer";
 import { duration as durOf, type Audio } from "@/lib/audio/types";
-import type { Engine } from "@/lib/audio/denoise-types";
 import { formatBytes, formatTime, outName, download } from "@/lib/format";
 import { PRESETS, type StudioSettings } from "@/lib/presets";
 
@@ -51,6 +53,10 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
   const [appliedKey, setAppliedKey] = useState("");
   const [fmt, setFmt] = useState<OutFormat>(mode === "video" ? "m4a" : "mp3");
   const [kbps, setKbps] = useState("192");
+  const [outRate, setOutRate] = useState<SampleRate>("keep");
+  const [outCh, setOutCh] = useState<Channels>("keep");
+  const [tracks, setTracks] = useState<AudioTrack[]>([]);
+  const [track, setTrack] = useState("0");
   const [exporting, setExporting] = useState<null | { label: string; p: number | null }>(null);
   const player = usePlayer();
   const runId = useRef(0);
@@ -119,7 +125,27 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
       setPhase("error");
       return;
     }
-    void loadAudio(() => decodeFile(f, setStage), f.name, f);
+    setTracks([]);
+    setTrack("0");
+    void loadAudio(
+      async () => {
+        if (isVideoFile(f)) {
+          setStage("Loading the media engine…");
+          const info = await probeMedia(f).catch(() => null);
+          if (info && !info.tracks.length) throw new Error("This video has no audio track.");
+          if (info) setTracks(info.tracks);
+        }
+        return decodeFile(f, setStage);
+      },
+      f.name,
+      f,
+    );
+  };
+
+  const switchTrack = (v: string) => {
+    if (!file) return;
+    setTrack(v);
+    void loadAudio(() => decodeFile(file, setStage, Number(v)), file.name, file);
   };
 
   const process = useCallback(async () => {
@@ -143,7 +169,9 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
       setStage("Polishing the voice…");
       setProgress(null);
       await new Promise((r) => setTimeout(r, 30));
-      const polished = await polish({ channels, sampleRate: original.sampleRate }, s, humHz);
+      let polished = await polish({ channels, sampleRate: original.sampleRate }, s, humHz);
+      if (s.deess) polished = deEss(polished);
+      if (s.gate) polished = gate(polished);
       const { audio } = normalizeLoudness(polished, s.loudness);
       if (id !== runId.current) return;
       setResult(audio);
@@ -175,13 +203,11 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
     setPhase(result ? "done" : "ready");
   };
 
-  const exportAudio = async () => {
+  const saveAudio = async () => {
     if (!result) return;
     try {
-      const wav = encodeWav(result);
-      if (fmt === "wav") return download(wav, outName(fileName, "clean", "wav"));
       setExporting({ label: `Encoding ${fmt.toUpperCase()}…`, p: null });
-      const blob = await encodeAudio(wav, fmt, Number(kbps), (p) => setExporting({ label: `Encoding ${fmt.toUpperCase()}…`, p }));
+      const blob = await exportAudio(result, { fmt, kbps: Number(kbps), rate: outRate, channels: outCh }, (p) => setExporting({ label: `Encoding ${fmt.toUpperCase()}…`, p }));
       download(blob, outName(fileName, "clean", fmt));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save the file.");
@@ -216,6 +242,7 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
     return () => window.removeEventListener("keydown", onKey);
   }, [original, player]);
 
+  const silent = useMemo(() => (original ? isSilent(original) : false), [original]);
   const progressFrac = player.duration ? player.time / player.duration : 0;
   // how much quieter the background got compared with the voice, so a loudness boost does not hide it
   const reduction = stats ? Math.max(0, Math.round(isFinite(stats.lufsBefore) && isFinite(stats.lufs) ? stats.lufs - stats.floorAfter - (stats.lufsBefore - stats.floorBefore) : stats.floorBefore - stats.floorAfter)) : 0;
@@ -282,9 +309,16 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
             </p>
           </div>
         </div>
-        <button type="button" className="btn btn-ghost h-9 px-3 text-[13px]" onClick={resetAll} disabled={busy}>
-          <RotateCcw className="h-3.5 w-3.5" /> New file
-        </button>
+        <div className="flex items-center gap-2">
+          {tracks.length > 1 && (
+            <div className="w-[220px]">
+              <Select size="sm" value={track} onChange={switchTrack} options={tracks.map((t) => ({ id: String(t.index), label: t.label }))} disabled={busy} />
+            </div>
+          )}
+          <button type="button" className="btn btn-ghost h-9 px-3 text-[13px]" onClick={resetAll} disabled={busy}>
+            <RotateCcw className="h-3.5 w-3.5" /> New file
+          </button>
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -338,6 +372,15 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
             <span>Click the waveform to jump · Space to play</span>
           </div>
 
+          {silent && original && (
+            <div className="mt-4">
+              <Notice>
+                <b>This file&apos;s sound is silent</b> (loudest point {dbOf(peakOf(original)).toFixed(0)} dB). Nothing was recorded on this audio track, so there is no voice or noise to clean.
+                {tracks.length > 1 ? " Try another audio track from the menu above." : " Check that the microphone was on when it was recorded."}
+              </Notice>
+            </div>
+          )}
+
           {/* result */}
           {phase === "done" && stats && (
             <div className="mt-6 animate-fade-up">
@@ -357,30 +400,17 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
                     <button type="button" className="btn btn-primary h-11 px-5 text-[14px]" onClick={exportVideo} disabled={busy}>
                       <Download className="h-4 w-4" /> Download video
                     </button>
-                    <button type="button" className="btn btn-secondary h-11 px-4 text-[13.5px]" onClick={exportAudio} disabled={busy}>
+                    <button type="button" className="btn btn-secondary h-11 px-4 text-[13.5px]" onClick={saveAudio} disabled={busy}>
                       Audio only ({fmt.toUpperCase()})
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                    <Select label="Format" value={fmt} onChange={setFmt} options={FORMATS.map((f) => ({ id: f.id, label: f.label }))} disabled={busy} />
-                    <Select
-                      label="Quality"
-                      value={FORMATS.find((f) => f.id === fmt)?.lossless ? "lossless" : kbps}
-                      onChange={(v) => v !== "lossless" && setKbps(v)}
-                      disabled={busy || !!FORMATS.find((f) => f.id === fmt)?.lossless}
-                      options={
-                        FORMATS.find((f) => f.id === fmt)?.lossless
-                          ? [{ id: "lossless", label: "Lossless" }]
-                          : [
-                              { id: "320", label: "320 kbps · best" },
-                              { id: "256", label: "256 kbps" },
-                              { id: "192", label: "192 kbps · great" },
-                              { id: "128", label: "128 kbps · small" },
-                            ]
-                      }
-                    />
-                    <button type="button" className="btn btn-primary h-10 px-5 text-[14px]" onClick={exportAudio} disabled={busy}>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto] xl:items-end">
+                    <Select label="Format" value={fmt} onChange={setFmt} options={FORMAT_OPTIONS} disabled={busy} />
+                    <Select label="Quality" value={isLossless(fmt) ? "lossless" : kbps} onChange={(v) => v !== "lossless" && setKbps(v)} disabled={busy || isLossless(fmt)} options={isLossless(fmt) ? [{ id: "lossless", label: "Lossless" }] : QUALITY_OPTIONS} />
+                    <Select label="Sample rate" value={outRate} onChange={setOutRate} options={RATE_OPTIONS} disabled={busy} />
+                    <Select label="Channels" value={outCh} onChange={setOutCh} options={CHANNEL_OPTIONS} disabled={busy} />
+                    <button type="button" className="btn btn-primary h-10 px-5 text-[14px] sm:col-span-2 xl:col-span-1" onClick={saveAudio} disabled={busy}>
                       <Download className="h-4 w-4" /> Download
                     </button>
                   </div>
@@ -432,7 +462,7 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
           </div>
 
           <div className="-mx-3 mt-4 space-y-0.5">
-            <ToggleRow label="Remove hum" hint={s.hum === "off" ? "Electrical buzz from fans, lights, cables" : `Auto · ${humLabel}`} on={s.hum !== "off"} onChange={(v) => set("hum", (v ? "auto" : "off") as HumMode)} disabled={busy} />
+            <ToggleRow label="Remove hum" hint={s.hum === "off" ? "Electrical buzz from fans, lights, cables" : s.hum === "auto" ? `Auto · ${humLabel}` : `${s.hum} Hz and harmonics`} on={s.hum !== "off"} onChange={(v) => set("hum", (v ? "auto" : "off") as HumMode)} disabled={busy} />
             <ToggleRow label="Cut rumble" hint="Low thumps, wind and handling noise" on={s.rumble} onChange={(v) => set("rumble", v)} disabled={busy} />
             <ToggleRow label="Voice clarity" hint="Less mud, more presence and air" on={s.clarity} onChange={(v) => set("clarity", v)} disabled={busy} />
             <ToggleRow label="Leveler" hint="Evens out loud and quiet words" on={s.leveler} onChange={(v) => set("leveler", v)} disabled={busy} />
@@ -446,12 +476,33 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
               disabled={busy}
               options={[
                 { id: "off", label: "Keep as is" },
-                { id: "-14", label: "YouTube, Instagram, Spotify (−14 LUFS)" },
-                { id: "-16", label: "Podcast, Apple (−16 LUFS)" },
-                { id: "-19", label: "Voice-over, calm (−19 LUFS)" },
-                { id: "-23", label: "Broadcast TV (−23 LUFS)" },
+                { id: "-14", label: "−14 LUFS", hint: "YouTube, Instagram, Spotify" },
+                { id: "-16", label: "−16 LUFS", hint: "Podcasts, Apple" },
+                { id: "-19", label: "−19 LUFS", hint: "Calm voice-over" },
+                { id: "-23", label: "−23 LUFS", hint: "Broadcast TV" },
               ]}
             />
+          </div>
+
+          <div className="mt-4">
+            <Collapsible title="Advanced" hint="Hum frequency, de-esser, silence gate">
+              <Select
+                label="Hum frequency"
+                value={s.hum}
+                onChange={(v) => set("hum", v)}
+                disabled={busy}
+                options={[
+                  { id: "auto", label: "Auto detect", hint: humHz ? `Found ${humHz} Hz in this file` : "No hum found in this file" },
+                  { id: "50", label: "50 Hz", hint: "India, Europe, Asia, Africa, Australia" },
+                  { id: "60", label: "60 Hz", hint: "USA, Canada, parts of South America" },
+                  { id: "off", label: "Off" },
+                ]}
+              />
+              <div className="-mx-3">
+                <ToggleRow label="De-esser" hint="Softens harsh S and SH sounds" on={!!s.deess} onChange={(v) => set("deess", v)} disabled={busy} />
+                <ToggleRow label="Silence gate" hint="Makes pauses between words fully quiet" on={!!s.gate} onChange={(v) => set("gate", v)} disabled={busy} />
+              </div>
+            </Collapsible>
           </div>
 
           <button type="button" className="btn btn-primary mt-6 h-12 w-full text-[15px]" onClick={process} disabled={!original || busy || (phase === "done" && !dirty)}>

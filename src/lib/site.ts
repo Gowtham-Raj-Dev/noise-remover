@@ -33,8 +33,10 @@ export const TOOLS: Tool[] = [
   { slug: "noise-remover", name: "Noise Remover", short: "Noise Remover", href: "/", blurb: "AI removes background noise from voice and audio." },
   { slug: "voice-enhancer", name: "Voice Enhancer", short: "Voice Enhancer", href: "/voice-enhancer/", blurb: "Noise removal, clarity EQ, leveler and loudness in one click." },
   { slug: "video-noise-remover", name: "Video Noise Remover", short: "Video Noise Remover", href: "/video-noise-remover/", blurb: "Clean the sound of a video and get the same video back." },
-  { slug: "audio-converter", name: "Audio Converter", short: "Converter", href: "/audio-converter/", blurb: "MP3, WAV, M4A, FLAC, OGG, OPUS. Video to audio too." },
-  { slug: "audio-cutter", name: "Audio Cutter", short: "Cutter", href: "/audio-cutter/", blurb: "Trim, cut out a part, add fades, save in any format." },
+  { slug: "audio-cutter", name: "Audio Cutter", short: "Cutter", href: "/audio-cutter/", blurb: "Trim, cut out, split and merge with fades, volume and speed." },
+  { slug: "audio-splitter", name: "Audio Splitter", short: "Splitter", href: "/audio-splitter/", blurb: "Split into equal parts or at silences, save all as a ZIP." },
+  { slug: "audio-joiner", name: "Audio Joiner", short: "Joiner", href: "/audio-joiner/", blurb: "Merge MP3s into one with crossfades, gaps and even volume." },
+  { slug: "audio-converter", name: "Audio Converter", short: "Converter", href: "/audio-converter/", blurb: "MP3, WAV, M4A, FLAC, OGG, OPUS. Trim, speed, loudness, video to MP3." },
 ];
 
 /** Problem pages: the same studio, set up for one kind of noise. */
@@ -50,8 +52,10 @@ export const NAV_LINKS = [
   { label: "Noise Remover", href: "/" },
   { label: "Voice Enhancer", href: "/voice-enhancer/" },
   { label: "Video", href: "/video-noise-remover/" },
-  { label: "Converter", href: "/audio-converter/" },
   { label: "Cutter", href: "/audio-cutter/" },
+  { label: "Splitter", href: "/audio-splitter/" },
+  { label: "Joiner", href: "/audio-joiner/" },
+  { label: "Converter", href: "/audio-converter/" },
 ] as const;
 
 /** Every CodeLove site, the same labels as the other sites' footers. */

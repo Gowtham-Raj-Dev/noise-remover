@@ -1,13 +1,23 @@
 import { AudioConverter } from "@/components/AudioConverter";
-import { PageHero, TrustRow, HowItWorks, Article, FaqSection, MoreTools } from "@/components/Sections";
+import { PageHero, TrustRow, HowItWorks, FeatureList, Article, FaqSection, MoreTools } from "@/components/Sections";
 import { JsonLd } from "@/components/JsonLd";
 import { pageMeta, toolJsonLd } from "@/lib/seo";
 import { FAQ_CONVERTER } from "@/lib/content";
 
-const DESC = "Free online audio converter: convert to MP3, WAV, M4A, FLAC, OGG or OPUS, or turn video into MP3. Batch convert in your browser with no upload.";
-const FEATURES = ["MP3, WAV, M4A, FLAC, OGG, OPUS output", "Video to MP3", "Batch convert many files", "Bitrate, sample rate, mono or stereo", "No upload, no watermark"];
+const DESC = "Free online audio converter: MP3, WAV, M4A, FLAC, OGG, OPUS and video to MP3. Batch convert, trim, change speed and loudness. No upload, no watermark.";
+const FEATURES = [
+  "MP3, WAV, M4A, FLAC, OGG, OPUS output",
+  "Video to MP3 with audio track choice",
+  "Batch convert many files, save all as ZIP",
+  "Bitrate 64–320 kbps, sample rate, mono or stereo",
+  "Trim start and end while converting",
+  "Volume, loudness normalize (EBU R128), speed 0.5–2×",
+  "Fade in, fade out, trim silence",
+  "Title, artist and album tags",
+  "No upload, no watermark",
+];
 
-export const metadata = pageMeta({ title: "Audio Converter: MP3, WAV, M4A, FLAC, OGG Online Free", description: DESC, path: "/audio-converter/" });
+export const metadata = pageMeta({ title: "Audio Converter: MP3, WAV, M4A, FLAC & Video to MP3 Free", description: DESC, path: "/audio-converter/", absoluteTitle: true });
 
 export default function AudioConverterPage() {
   return (
@@ -17,7 +27,7 @@ export default function AudioConverterPage() {
         eyebrow="Free audio converter"
         title="Convert any audio or video"
         highlight="to MP3, WAV, M4A"
-        sub="Drop as many files as you like, choose the format and quality, and save each one. Video to MP3 works too."
+        sub="Drop as many files as you like, choose the format and quality, and trim, speed up or normalize them on the way. Video to MP3 works too."
       />
       <AudioConverter />
       <TrustRow />
@@ -30,6 +40,8 @@ export default function AudioConverterPage() {
           { title: "Save", text: "Each file converts on your device and gets its own Save button." },
         ]}
       />
+
+      <FeatureList features={FEATURES} title="More than a converter" />
 
       <Article>
         <h2>Which audio format should I use?</h2>

@@ -6,6 +6,8 @@ export const FEATURES_NOISE = [
   "Automatic 50/60 Hz hum removal",
   "Rumble and wind low-cut",
   "Voice clarity EQ and leveler",
+  "De-esser and silence gate",
+  "Pick the audio track of multi-language videos",
   "Loudness to −14 or −16 LUFS",
   "Before/after A/B compare",
   "MP3, WAV, M4A, FLAC, OGG, OPUS export",
@@ -103,6 +105,14 @@ export const FAQ_CONVERTER: Faq[] = [
     a: "Yes. Drop as many files as you like; they are converted one after another and each gets its own Save button.",
   },
   {
+    q: "Can I trim, change speed or loudness while converting?",
+    a: "Yes. Open Edit while converting to set a start and end time, change the volume, normalize loudness to −14 or −16 LUFS (EBU R128 loudnorm), change speed from 0.5× to 2× without changing pitch, add fades and trim silence. The same settings apply to every file in the batch.",
+  },
+  {
+    q: "My video has several languages. Can I pick the audio track?",
+    a: "Yes. When a video has more than one audio track (for example Tamil, Hindi and English), a menu appears next to the file so you can choose which one to convert.",
+  },
+  {
     q: "Are my files uploaded?",
     a: "No. Conversion happens in your browser with FFmpeg compiled to WebAssembly. Nothing is uploaded.",
   },
@@ -111,11 +121,19 @@ export const FAQ_CONVERTER: Faq[] = [
 export const FAQ_CUTTER: Faq[] = [
   {
     q: "How do I cut an MP3 online?",
-    a: "Drop the MP3, drag the two black handles to the start and end you want, listen, and press Save. You can also choose Cut it out to remove the middle part instead.",
+    a: "Drop the MP3, drag the two handles to the start and end you want (or press I and O at the playhead), listen with Play selection, and press Save. Choose Cut out to remove the middle part instead and join the rest.",
+  },
+  {
+    q: "Can I split audio into several parts and merge some of them?",
+    a: "Yes. Switch to Split, add split points at the playhead, into equal parts or automatically at silences, untick the parts you don't want, then save every part as a ZIP or merge the ticked parts into one file with a smooth crossfade.",
   },
   {
     q: "Can I add a fade in or fade out?",
-    a: "Yes. Pick a fade in and fade out of 0.5 to 5 seconds. Cuts always get a tiny fade so they never click.",
+    a: "Yes. Pick a fade in and fade out from 0.1 to 10 seconds. Cuts and joins always get a tiny fade so they never click.",
+  },
+  {
+    q: "Can I change the volume, speed or loudness while cutting?",
+    a: "Yes. Raise or lower the volume by up to 20 dB, normalize to −1 dB peak or to −14 / −16 LUFS, change the speed from 0.5× to 2× without changing the pitch, reverse the audio or trim silence at the edges.",
   },
   {
     q: "Can I make a ringtone?",
@@ -123,10 +141,55 @@ export const FAQ_CUTTER: Faq[] = [
   },
   {
     q: "Is the audio cutter free and private?",
-    a: "Yes, free with no watermark, and your file never leaves your device.",
+    a: "Yes, free with no watermark, and your file never leaves your device. Even long recordings are cut in your browser.",
   },
 ];
 
+export const FAQ_SPLITTER: Faq[] = [
+  {
+    q: "How do I split an audio file into equal parts?",
+    a: "Drop the file, choose Equal parts, type the number of parts (for example 4) or the seconds per part (for example 30 seconds each), press Split equally, then Save parts (ZIP).",
+  },
+  {
+    q: "Can it split audio automatically at silences?",
+    a: "Yes. Find silences looks for quiet gaps (for example quieter than −40 dB for at least 0.6 s) and puts a split in the middle of each one. It's ideal for splitting a long recording into songs, lessons, chapters or sentences.",
+  },
+  {
+    q: "How do I split a song or recording at exact points?",
+    a: "Play it and press S at each point, or click the waveform and press Split here. Zoom in with Ctrl + mouse wheel for precise cuts, and drag any marker to fine-tune it. Double-click a marker to remove it.",
+  },
+  {
+    q: "Can I download all the parts at once?",
+    a: "Yes. Save parts (ZIP) puts every ticked part into one ZIP, numbered in order. You can also save each part on its own with its download button.",
+  },
+  {
+    q: "Can I remove some parts and join the rest?",
+    a: "Yes. Untick the parts you don't want and press Merge. The ticked parts are joined in order with a click-free crossfade.",
+  },
+];
+
+export const FAQ_JOINER: Faq[] = [
+  {
+    q: "How do I merge MP3 files into one?",
+    a: "Drop all the MP3 files, drag them into the order you want, choose Straight, Gap or Crossfade between them, and press Join. You get one MP3 (or WAV, M4A, FLAC, OGG, OPUS).",
+  },
+  {
+    q: "Can I join different formats together?",
+    a: "Yes. Mix MP3, WAV, M4A, OGG, OPUS, FLAC and even the sound of MP4 or MOV videos. Everything is converted to the same format in the output.",
+  },
+  {
+    q: "What does Even out volume do?",
+    a: "It brings every file to the same loudness before joining, so a quiet voice note doesn't come right after a loud song. You can still fine-tune each file's volume.",
+  },
+  {
+    q: "Can I add a crossfade between songs?",
+    a: "Yes. Pick Crossfade and a length from 0.25 to 5 seconds for a smooth DJ-style blend, or Gap to add silence between tracks.",
+  },
+  {
+    q: "Is there a limit on files or length?",
+    a: "No fixed limit. Files are joined on your device, so the practical limit is your device's memory: a normal laptop easily handles a few hours of audio.",
+  },
+];
 /** What the AI removes, for the "what it cleans" grid. */
 export const NOISE_TYPES = [
   { title: "Fan & AC", text: "The constant whoosh of ceiling fans, table fans and air conditioners.", level: "Removes" },

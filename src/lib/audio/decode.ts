@@ -49,9 +49,9 @@ const MONO_AFTER_SEC = 20 * 60;
  * Any audio or video file → 48 kHz float channels. Audio goes through the browser's own decoder;
  * video (or anything the browser can't read) goes through FFmpeg, which pulls the audio track out.
  */
-export async function decodeFile(file: File, onStage?: (s: string) => void): Promise<Audio> {
+export async function decodeFile(file: File, onStage?: (s: string) => void, track = 0): Promise<Audio> {
   let buf: AudioBuffer | null = null;
-  if (!isVideoFile(file) && file.size < 400 * 1024 * 1024) {
+  if (track === 0 && !isVideoFile(file) && file.size < 400 * 1024 * 1024) {
     try {
       onStage?.("Reading audio…");
       buf = await decodeBytes(await file.arrayBuffer());
@@ -61,7 +61,7 @@ export async function decodeFile(file: File, onStage?: (s: string) => void): Pro
   }
   if (!buf) {
     onStage?.("Loading the media engine…");
-    const wav = await extractAudioWav(file, () => onStage?.("Pulling the audio out…"));
+    const wav = await extractAudioWav(file, () => onStage?.("Pulling the audio out…"), track);
     onStage?.("Reading audio…");
     buf = await decodeBytes(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer);
   }

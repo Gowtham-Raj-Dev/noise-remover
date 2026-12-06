@@ -33,7 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return paths.map((p) => ({
     url: absoluteUrl(p),
     lastModified,
-    changeFrequency: "daily" as const,
-    priority: 1.0,
+    changeFrequency: (p === "/" || !/^\/(about|contact|privacy|terms)/.test(p) ? "weekly" : "yearly") as "weekly" | "yearly",
+    priority: p === "/" ? 1.0 : /^\/(about|contact|privacy|terms)/.test(p) ? 0.3 : 0.9,
   }));
 }

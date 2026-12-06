@@ -1,7 +1,7 @@
 import type { PolishOptions } from "@/lib/audio/dsp";
 import type { Engine } from "@/lib/audio/denoise-types";
 
-export type StudioSettings = PolishOptions & { engine: Engine; strength: number };
+export type StudioSettings = PolishOptions & { engine: Engine; strength: number; deess?: boolean; gate?: boolean };
 
 /**
  * Studio starting settings per page. Kept out of the "use client" NoiseStudio module so server pages
