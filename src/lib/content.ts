@@ -120,6 +120,10 @@ export const FAQ_CONVERTER: Faq[] = [
 
 export const FAQ_CUTTER: Faq[] = [
   {
+    q: "Can I split audio and join it with other files in the same tool?",
+    a: "Yes. Split the file, then press Join with other files (or open the Join tab). Every ticked part becomes a clip; add more files, drag them into any order, choose a crossfade or a gap and save one file. You can also drop several files at once to start joining straight away.",
+  },
+  {
     q: "How do I cut an MP3 online?",
     a: "Drop the MP3, drag the two handles to the start and end you want (or press I and O at the playhead), listen with Play selection, and press Save. Choose Cut out to remove the middle part instead and join the rest.",
   },

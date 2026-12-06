@@ -1,4 +1,4 @@
-# Noise Remover (by CodeLove)
+﻿# Noise Remover (by CodeLove)
 
 > Free in-browser AI noise remover and audio toolkit. Removes background noise, fan and AC noise, hiss, 50/60 Hz hum and rumble from voice recordings and videos using DeepFilterNet3 (or RNNoise in Fast mode), with a voice enhancer (clarity EQ, leveler, LUFS loudness), audio converter and audio cutter. Files are processed on the user's device and never uploaded. No sign-up, no watermark.
 
@@ -6,7 +6,7 @@
 - [Noise Remover](https://noiseremover.codelove.in/): AI background noise removal for audio and video, with before/after compare and MP3/WAV/M4A/FLAC/OGG/OPUS export.
 - [Voice Enhancer](https://noiseremover.codelove.in/voice-enhancer/): Noise removal, clarity EQ, leveler and loudness to −14 LUFS (YouTube) or −16 LUFS (podcasts) in one click.
 - [Video Noise Remover](https://noiseremover.codelove.in/video-noise-remover/): Clean the audio of MP4, MOV, MKV or WEBM and download the same video; the picture is copied without re-encoding.
-- [Audio Cutter](https://noiseremover.codelove.in/audio-cutter/): Trim, cut out, split and merge audio with zoomable waveform, fades, volume, normalize, speed, reverse; MP3/WAV/M4A/FLAC/OGG/OPUS.
+- [Audio Cutter](https://noiseremover.codelove.in/audio-cutter/): One editor to trim, cut out, split and join audio (split parts + other files as reorderable clips, crossfade or gap) with zoomable waveform, fades, volume, normalize, speed, reverse; MP3/WAV/M4A/FLAC/OGG/OPUS.
 - [Audio Splitter](https://noiseremover.codelove.in/audio-splitter/): Split audio into equal parts, every N seconds, at silences or at exact points; ZIP of all parts or merge the kept parts.
 - [Audio Joiner](https://noiseremover.codelove.in/audio-joiner/): Merge MP3 and other audio files into one with drag-and-drop order, crossfade or gap, even volume, fades.
 - [Audio Converter](https://noiseremover.codelove.in/audio-converter/): Batch convert to MP3, WAV, M4A, FLAC, OGG, OPUS; video to MP3 with audio-track choice; trim, volume, EBU loudnorm, speed, fades, tags.

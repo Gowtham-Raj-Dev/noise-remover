@@ -19,7 +19,8 @@ export function Header() {
 
   useEffect(() => setOpen(false), [path]);
 
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const EDITOR = ["/audio-cutter/", "/audio-splitter/", "/audio-joiner/"];
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/audio-cutter/" && EDITOR.some((e) => path.startsWith(e))));
 
   return (
     <header
@@ -75,7 +76,7 @@ export function Header() {
               <ul className="mt-2 space-y-1">
                 {TOOLS.map((t) => (
                   <li key={t.href}>
-                    <a href={t.href} className={`block rounded-xl px-3 py-2.5 ${active(t.href) ? "bg-[color:var(--card-alt)]" : "hover:bg-[color:var(--card-alt)]"}`}>
+                    <a href={t.href} className={`block rounded-xl px-3 py-2.5 ${(t.href === "/" ? path === "/" : path.startsWith(t.href)) ? "bg-[color:var(--card-alt)]" : "hover:bg-[color:var(--card-alt)]"}`}>
                       <span className="block text-[14px] font-semibold">{t.name}</span>
                       <span className="block text-[12px] text-[color:var(--subtle)]">{t.blurb}</span>
                     </a>

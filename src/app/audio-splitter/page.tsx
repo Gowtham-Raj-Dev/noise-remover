@@ -1,10 +1,10 @@
-import { AudioEditor } from "@/components/AudioEditor";
+﻿import { AudioEditor } from "@/components/AudioEditor";
 import { PageHero, TrustRow, HowItWorks, FeatureList, Article, FaqSection, MoreTools } from "@/components/Sections";
 import { JsonLd } from "@/components/JsonLd";
 import { pageMeta, toolJsonLd } from "@/lib/seo";
 import { FAQ_SPLITTER } from "@/lib/content";
 
-const DESC = "Split audio into parts online for free: equal parts, every N seconds, at silences or at exact points. Download all parts as a ZIP or merge the ones you keep.";
+const DESC = "Split audio into parts online for free: equal parts, every N seconds, at silences or at exact points. Download all parts as a ZIP, or join them with other files in the same editor.";
 const FEATURES = [
   "Split into N equal parts or every N seconds",
   "Automatic split at silences (threshold and gap length)",
@@ -27,7 +27,7 @@ export default function AudioSplitterPage() {
         eyebrow="Free audio splitter"
         title="Split audio into parts,"
         highlight="automatically or by hand"
-        sub="Equal parts, every 30 seconds, at every silence or exactly where you press S. Save all parts as a ZIP or merge the ones you keep."
+        sub="Equal parts, every 30 seconds, at every silence or exactly where you press S. Save all parts as a ZIP, or join the ones you keep with other files."
       />
       <AudioEditor initialMode="split" />
       <TrustRow />
@@ -57,8 +57,7 @@ export default function AudioSplitterPage() {
           threshold such as −30 dB; very clean studio recordings work with −50 dB. Too many parts? Use a longer minimum gap.
         </p>
         <p>
-          Need to join files instead? Use the <a href="/audio-joiner/">Audio Joiner</a>. Just want to trim one file? The{" "}
-          <a href="/audio-cutter/">Audio Cutter</a> does that.
+          After splitting, press <strong>Join with other files</strong>: the ticked parts become clips you can reorder and mix with other recordings, the same as the <a href="/audio-joiner/">Audio Joiner</a>. Trim and Cut out are one tab away, like in the <a href="/audio-cutter/">Audio Cutter</a>.
         </p>
       </Article>
 

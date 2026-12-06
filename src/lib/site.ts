@@ -1,4 +1,4 @@
-const IS_PROD = process.env.NODE_ENV === "production";
+﻿const IS_PROD = process.env.NODE_ENV === "production";
 
 export const SITE = {
   name: "Noise Remover",
@@ -33,9 +33,9 @@ export const TOOLS: Tool[] = [
   { slug: "noise-remover", name: "Noise Remover", short: "Noise Remover", href: "/", blurb: "AI removes background noise from voice and audio." },
   { slug: "voice-enhancer", name: "Voice Enhancer", short: "Voice Enhancer", href: "/voice-enhancer/", blurb: "Noise removal, clarity EQ, leveler and loudness in one click." },
   { slug: "video-noise-remover", name: "Video Noise Remover", short: "Video Noise Remover", href: "/video-noise-remover/", blurb: "Clean the sound of a video and get the same video back." },
-  { slug: "audio-cutter", name: "Audio Cutter", short: "Cutter", href: "/audio-cutter/", blurb: "Trim, cut out, split and merge with fades, volume and speed." },
-  { slug: "audio-splitter", name: "Audio Splitter", short: "Splitter", href: "/audio-splitter/", blurb: "Split into equal parts or at silences, save all as a ZIP." },
-  { slug: "audio-joiner", name: "Audio Joiner", short: "Joiner", href: "/audio-joiner/", blurb: "Merge MP3s into one with crossfades, gaps and even volume." },
+  { slug: "audio-cutter", name: "Audio Cutter", short: "Cutter", href: "/audio-cutter/", blurb: "One editor: trim, cut out, split, then join with other files." },
+  { slug: "audio-splitter", name: "Audio Splitter", short: "Splitter", href: "/audio-splitter/", blurb: "Split into equal parts or at silences, ZIP the parts or join them." },
+  { slug: "audio-joiner", name: "Audio Joiner", short: "Joiner", href: "/audio-joiner/", blurb: "Merge MP3s with crossfades or gaps, trim and split in the same editor." },
   { slug: "audio-converter", name: "Audio Converter", short: "Converter", href: "/audio-converter/", blurb: "MP3, WAV, M4A, FLAC, OGG, OPUS. Trim, speed, loudness, video to MP3." },
 ];
 
@@ -52,9 +52,7 @@ export const NAV_LINKS = [
   { label: "Noise Remover", href: "/" },
   { label: "Voice Enhancer", href: "/voice-enhancer/" },
   { label: "Video", href: "/video-noise-remover/" },
-  { label: "Cutter", href: "/audio-cutter/" },
-  { label: "Splitter", href: "/audio-splitter/" },
-  { label: "Joiner", href: "/audio-joiner/" },
+  { label: "Cut & Join", href: "/audio-cutter/" },
   { label: "Converter", href: "/audio-converter/" },
 ] as const;
 

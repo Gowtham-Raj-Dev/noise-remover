@@ -1,4 +1,4 @@
-import { AudioJoiner } from "@/components/AudioJoiner";
+﻿import { AudioEditor } from "@/components/AudioEditor";
 import { PageHero, TrustRow, HowItWorks, FeatureList, Article, FaqSection, MoreTools } from "@/components/Sections";
 import { JsonLd } from "@/components/JsonLd";
 import { pageMeta, toolJsonLd } from "@/lib/seo";
@@ -14,6 +14,7 @@ const FEATURES = [
   "Per-file volume",
   "Fade in, fade out, normalize",
   "Live preview of the joined file",
+  "Trim, cut or split any file in the same editor",
   "MP3, WAV, M4A, FLAC, OGG, OPUS output with tags",
 ];
 
@@ -29,7 +30,7 @@ export default function AudioJoinerPage() {
         highlight="into one"
         sub="Drop your songs, voice notes or recordings, put them in order, choose a crossfade or a gap, and save a single MP3, WAV or M4A."
       />
-      <AudioJoiner />
+      <AudioEditor initialMode="join" />
       <TrustRow />
 
       <HowItWorks
@@ -63,7 +64,7 @@ export default function AudioJoinerPage() {
           <li>Merge audiobook chapters into one file.</li>
         </ul>
         <p>
-          Need to cut a file into parts first? Use the <a href="/audio-splitter/">Audio Splitter</a>. To clean background
+          Need to trim a file or cut it into parts first? Switch to <strong>Trim</strong>, <strong>Cut out</strong> or <strong>Split</strong> at the top of the same editor: split parts land in Join as separate clips. To clean background
           noise in the joined file, open the <a href="/">Noise Remover</a>.
         </p>
       </Article>

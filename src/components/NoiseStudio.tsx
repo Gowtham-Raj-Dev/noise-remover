@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Check, Download, FileAudio, FileVideo, Loader2, Pause, Play, RotateCcw, Sparkles, Wand2, X, Zap, ShieldCheck, Info } from "lucide-react";
@@ -295,30 +295,26 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
   return (
     <div className="panel overflow-hidden" ref={panel}>
       {/* file bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--border)] px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--card-alt)] text-[color:var(--fg)]">
-            {isVideo ? <FileVideo className="h-5 w-5" /> : <FileAudio className="h-5 w-5" />}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold text-[color:var(--fg)]">{fileName}</p>
-            <p className="text-[12px] text-[color:var(--subtle)]">
-              {formatTime(player.duration)}
-              {file ? ` · ${formatBytes(file.size)}` : ""}
-              {original ? ` · ${original.channels.length === 1 ? "mono" : "stereo"}` : ""}
-            </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-[color:var(--border)] px-4 py-3 sm:px-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--card-alt)] text-[color:var(--fg)]">
+          {isVideo ? <FileVideo className="h-5 w-5" /> : <FileAudio className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-semibold text-[color:var(--fg)]">{fileName}</p>
+          <p className="truncate text-[12px] text-[color:var(--subtle)]">
+            {formatTime(player.duration)}
+            {file ? ` · ${formatBytes(file.size)}` : ""}
+            {original ? ` · ${original.channels.length === 1 ? "mono" : "stereo"}` : ""}
+          </p>
+        </div>
+        {tracks.length > 1 && (
+          <div className="order-last w-full sm:order-none sm:w-[230px]">
+            <Select size="sm" value={track} onChange={switchTrack} options={tracks.map((t) => ({ id: String(t.index), label: t.label }))} disabled={busy} />
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {tracks.length > 1 && (
-            <div className="w-[220px]">
-              <Select size="sm" value={track} onChange={switchTrack} options={tracks.map((t) => ({ id: String(t.index), label: t.label }))} disabled={busy} />
-            </div>
-          )}
-          <button type="button" className="btn btn-ghost h-9 px-3 text-[13px]" onClick={resetAll} disabled={busy}>
-            <RotateCcw className="h-3.5 w-3.5" /> New file
-          </button>
-        </div>
+        )}
+        <button type="button" className="btn btn-ghost h-9 shrink-0 px-2.5 text-[13px] sm:px-3" onClick={resetAll} disabled={busy} aria-label="Open a new file">
+          <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">New file</span>
+        </button>
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -339,7 +335,7 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
                 {formatTime(player.time)} <span className="text-[color:var(--subtle)]">/ {formatTime(player.duration)}</span>
               </span>
             </div>
-            <div className="w-[230px]">
+            <div className="w-full sm:w-[230px]">
               <Segmented
                 size="sm"
                 value={player.track}
@@ -369,8 +365,19 @@ export function NoiseStudio({ mode = "audio", preset = PRESETS.noise, cta = "Rem
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[color:var(--subtle)]">
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-[#d4d4d4]" /> Original</span>
             {result && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-[#0a0a0a]" /> Cleaned</span>}
-            <span>Click the waveform to jump · Space to play</span>
+            <span className="sm:hidden">Tap the waveform to jump</span>
+            <span className="hidden sm:inline">Click the waveform to jump · Space to play</span>
           </div>
+
+          {/* phones: the main action right under the waveform, settings follow below */}
+          {(phase === "ready" || (phase === "done" && dirty)) && original && (
+            <div className="mt-4 lg:hidden">
+              <button type="button" className="btn btn-primary h-12 w-full text-[15px]" onClick={process} disabled={busy}>
+                <Sparkles className="h-4 w-4" /> {phase === "done" ? "Apply changes" : cta}
+              </button>
+              <p className="mt-2 text-center text-[11.5px] text-[color:var(--subtle)]">Settings are below: strength, hum, clarity, loudness.</p>
+            </div>
+          )}
 
           {silent && original && (
             <div className="mt-4">

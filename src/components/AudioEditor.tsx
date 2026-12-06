@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -24,6 +24,11 @@ import {
   Crosshair,
   Keyboard,
   Check,
+  ArrowDown,
+  ArrowUp,
+  GripVertical,
+  Plus,
+  ArrowRight,
 } from "lucide-react";
 import { DropZone } from "./DropZone";
 import { Waveform, Overview } from "./Waveform";
@@ -38,7 +43,37 @@ import { makeZip } from "@/lib/zip";
 import type { Audio } from "@/lib/audio/types";
 import { formatBytes, formatTime, outName, download } from "@/lib/format";
 
-export type EditorMode = "trim" | "cut" | "split";
+export type EditorMode = "trim" | "cut" | "split" | "join";
+
+/** One clip in Join mode: a part of the open file, or another file added to it. */
+type JoinItem = { id: number; name: string; sub?: string; status: "loading" | "ready" | "error"; audio?: Audio; peaks?: Float32Array; error?: string; vol: string; main?: boolean; video?: boolean };
+let nextId = 1;
+const VOL_OPTIONS = ["-12", "-9", "-6", "-3", "0", "3", "6", "9", "12"].map((v) => ({ id: v, label: v === "0" ? "0 dB" : `${Number(v) > 0 ? "+" : ""}${v} dB` }));
+const SECONDS = ["0.25", "0.5", "1", "2", "3", "5"].map((v) => ({ id: v, label: `${v} s` }));
+
+function MiniWave({ peaks }: { peaks?: Float32Array }) {
+  const c = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = c.current;
+    if (!cv || !peaks) return;
+    const W = 96;
+    const H = 28;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    const g = cv.getContext("2d")!;
+    g.scale(dpr, dpr);
+    let max = 0;
+    for (const p of peaks) if (p > max) max = p;
+    const sc = (H / 2 - 1) / Math.min(1, Math.max(max, 0.002));
+    g.fillStyle = "#a3a3a3";
+    for (let x = 0; x < W; x += 2) {
+      const v = Math.max(0.5, peaks[Math.floor((x / W) * peaks.length)] * sc);
+      g.fillRect(x, H / 2 - v, 1.3, v * 2);
+    }
+  }, [peaks]);
+  return <canvas ref={c} className="hidden h-7 w-[96px] shrink-0 md:block" aria-hidden="true" />;
+}
 
 const ACCEPT = "audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.wma,.aiff,.aif,.amr,.webm,.mp4,.mov,.mkv,.avi";
 const FADE_OPTIONS = ["0", "0.1", "0.5", "1", "2", "3", "5", "10"].map((v) => ({ id: v, label: v === "0" ? "None" : `${v} s` }));
@@ -100,10 +135,20 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
 
+  // join
+  const [items, setItems] = useState<JoinItem[]>([]);
+  const [transition, setTransition] = useState<"none" | "gap" | "crossfade">("crossfade");
+  const [secs, setSecs] = useState("0.5");
+  const [evenOut, setEvenOut] = useState(true);
+  const mainSig = useRef("");
+  const dragFrom = useRef<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+
   const [busy, setBusy] = useState<null | { label: string; p: number | null }>(null);
   const [savedMsg, setSavedMsg] = useState("");
   const [hint, setHint] = useState("");
   const player = usePlayer();
+  const joinPlayer = usePlayer();
   const dur = audio ? durationOf(audio) : 0;
   const silent = useMemo(() => (audio ? isSilent(audio) : false), [audio]);
   const peakDb = useMemo(() => (audio ? dbOf(peakOf(audio)) : 0), [audio]);
@@ -116,6 +161,96 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
     return edges.slice(0, -1).map((s, i) => ({ i, s: s * dur, e: edges[i + 1] * dur, on: !excluded[i] }));
   }, [markers, excluded, dur]);
   const onParts = parts.filter((p) => p.on);
+
+  // ── join: the open file's parts (ticked split parts, or the whole file) + added files ──
+  useEffect(() => {
+    if (mode !== "join" || !audio || !file) return;
+    const src = markers.length ? onParts : [{ i: 0, s: 0, e: dur, on: true }];
+    const sig = `${file.name}|${track}|${src.map((p) => `${p.s.toFixed(3)}-${p.e.toFixed(3)}`).join(",")}`;
+    if (sig === mainSig.current) return;
+    mainSig.current = sig;
+    const main: JoinItem[] = src.map((p) => {
+      const a = markers.length ? slice(audio, p.s, p.e) : audio;
+      return {
+        id: nextId++,
+        name: markers.length ? `Part ${String(p.i + 1).padStart(2, "0")} of ${file.name}` : file.name,
+        sub: markers.length ? `${formatTime(p.s, true)} – ${formatTime(p.e, true)}` : undefined,
+        status: "ready",
+        audio: a,
+        peaks: computePeaks(a, 200),
+        vol: "0",
+        main: true,
+        video: isVideoFile(file),
+      };
+    });
+    setItems((prev) => {
+      const at = prev.findIndex((x) => x.main);
+      const others = prev.filter((x) => !x.main);
+      const k = at < 0 ? 0 : prev.slice(0, at).filter((x) => !x.main).length;
+      return [...others.slice(0, k), ...main, ...others.slice(k)];
+    });
+  }, [mode, audio, file, track, markers, onParts, dur]);
+
+  const patchItem = (id: number, v: Partial<JoinItem>) => setItems((p) => p.map((c) => (c.id === id ? { ...c, ...v } : c)));
+  const addFiles = async (files: File[]) => {
+    const fresh: JoinItem[] = files.map((f) => ({ id: nextId++, name: f.name, status: "loading", vol: "0", video: isVideoFile(f), sub: formatBytes(f.size) }));
+    setItems((p) => [...p, ...fresh]);
+    for (let k = 0; k < fresh.length; k++) {
+      try {
+        const a = await decodeFile(files[k]);
+        patchItem(fresh[k].id, { status: "ready", audio: a, peaks: computePeaks(a, 200), sub: `${formatTime(durationOf(a), true)} · ${formatBytes(files[k].size)}${isSilent(a) ? " · silent" : ""}` });
+      } catch (e) {
+        patchItem(fresh[k].id, { status: "error", error: e instanceof Error ? e.message : "Couldn't read this file." });
+      }
+    }
+  };
+  const moveItem = (from: number, to: number) =>
+    setItems((p) => {
+      if (to < 0 || to >= p.length || from === to) return p;
+      const next = p.slice();
+      const [c] = next.splice(from, 1);
+      next.splice(to, 0, c);
+      return next;
+    });
+  const readyItems = items.filter((c) => c.status === "ready" && c.audio);
+  const loadingItems = items.some((c) => c.status === "loading");
+
+  const merged = useMemo(() => {
+    if (mode !== "join" || !readyItems.length || loadingItems) return null;
+    const list = readyItems.map((c) => {
+      let a = c.audio!;
+      if (trimSil) a = trimSilenceEdges(a);
+      if (evenOut && !isSilent(a)) a = normalize(a, "-19");
+      return gain(a, Number(c.vol));
+    });
+    const lens = list.map(durationOf);
+    const g = transition === "gap" ? Number(secs) : 0;
+    const x = transition === "crossfade" ? Number(secs) : 0;
+    const out = concat(list, { gap: g, crossfade: x });
+    const starts: number[] = [];
+    let t = 0;
+    lens.forEach((l, i) => {
+      if (i > 0) t += x ? -Math.min(x, lens[i - 1] / 2, l / 2) : g;
+      starts.push(t);
+      t += l;
+    });
+    return { audio: out, starts, total: durationOf(out) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, items, transition, secs, evenOut, trimSil, loadingItems]);
+  const mergedPeaks = useMemo(() => (merged ? computePeaks(merged.audio, 2000) : null), [merged]);
+  const joinMarkers = useMemo(() => (merged ? merged.starts.slice(1).map((s) => s / merged.total) : []), [merged]);
+  useEffect(() => {
+    joinPlayer.reset();
+    if (merged) joinPlayer.load("a", merged.audio);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merged]);
+
+  const switchMode = (m: EditorMode) => {
+    if (m === "join") player.pause();
+    else joinPlayer.pause();
+    player.setRange(null);
+    setMode(m);
+  };
 
   // ── file loading ──
   const load = useCallback(
@@ -144,6 +279,8 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
         setExcluded([false]);
         history.current = [];
         setView([0, 1]);
+        mainSig.current = "";
+        setItems((p) => p.filter((x) => !x.main));
       } catch (e) {
         setError(e instanceof Error ? e.message : "Couldn't read this file.");
         if (!keepTracks) setFile(null);
@@ -156,6 +293,10 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
 
   const reset = () => {
     player.reset();
+    joinPlayer.reset();
+    setItems([]);
+    mainSig.current = "";
+    setSavedMsg("");
     setAudio(null);
     setFile(null);
     setTracks([]);
@@ -237,10 +378,13 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
 
   // ── playback ──
   const playAll = () => {
+    if (mode === "join") return joinPlayer.toggle();
     player.setRange(null);
     player.setLoop(false);
     player.toggle();
   };
+  const playAllRef = useRef(playAll);
+  playAllRef.current = playAll;
   const playRange = (s: number, e: number) => {
     player.setRange([s, e]);
     player.setLoop(loop);
@@ -258,7 +402,8 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
       if (t.closest("input, textarea, select, [role=listbox]")) return;
       const { mode, dur, time, sel } = keyState.current;
       const f = dur ? time / dur : 0;
-      if (e.code === "Space" && !t.closest("button")) (e.preventDefault(), playAll());
+      if (e.code === "Space" && !t.closest("button")) (e.preventDefault(), playAllRef.current());
+      else if (mode === "join") return;
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") (e.preventDefault(), undo());
       else if (e.key.toLowerCase() === "i" && mode !== "split") setSel([Math.min(f, sel[1] - 0.001), sel[1]]);
       else if (e.key.toLowerCase() === "o" && mode !== "split") setSel([sel[0], Math.max(f, sel[0] + 0.001)]);
@@ -346,6 +491,25 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
       setSavedMsg(`Merged ${onParts.length} parts into one file (${formatBytes(blob.size)}).`);
     });
 
+  const saveJoined = () =>
+    run(async () => {
+      if (!merged) return;
+      setBusy({ label: "Preparing…", p: null });
+      await new Promise((r) => setTimeout(r, 20));
+      const blob = await exportAudio(fx(merged.audio), opts(), (v) => setBusy({ label: `Encoding ${fmt.toUpperCase()}…`, p: v }));
+      download(blob, outName(base, "joined", fmt));
+      setSavedMsg(`Joined ${readyItems.length} clips into one file (${formatTime(merged.total / speedN)}, ${formatBytes(blob.size)}).`);
+    });
+
+  const onDropFiles = (f: File[]) => {
+    if (!f.length) return;
+    void load(f[0]);
+    if (f.length > 1 || initialMode === "join") {
+      setMode("join");
+      if (f.length > 1) void addFiles(f.slice(1));
+    }
+  };
+
   // ── empty state ──
   if (!audio)
     return (
@@ -359,13 +523,16 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
           </div>
         ) : (
           <DropZone
-            onFiles={(f) => f[0] && load(f[0])}
+            onFiles={onDropFiles}
             accept={ACCEPT}
-            title={initialMode === "split" ? "Drop an audio file to split" : "Drop an audio file to cut"}
+            multiple
+            title={initialMode === "join" ? "Drop the audio files to join" : initialMode === "split" ? "Drop an audio file to split" : "Drop audio to cut, split or join"}
             subtitle={
-              initialMode === "split"
-                ? "Split into equal parts, at silences or anywhere you click. Save every part as a ZIP or merge the parts you keep."
-                : "Trim, cut out a part, split and merge, add fades and save as MP3, WAV, M4A and more."
+              initialMode === "join"
+                ? "Add two or more songs, voice notes or recordings, put them in order, pick a crossfade or a gap and save one file. Trim and split them in the same editor."
+                : initialMode === "split"
+                  ? "Split into equal parts, at silences or anywhere you click. Save every part as a ZIP, or join the parts you keep, with other files too."
+                  : "Trim, cut out a part, split into pieces and join them with other files in one editor. Add several files to join them."
             }
             formats="MP3, WAV, M4A, OGG, OPUS, FLAC, or the sound of any video · up to 2 GB"
           />
@@ -379,50 +546,48 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
     );
 
   const selLen = (sel[1] - sel[0]) * dur;
-  const outLen = (mode === "trim" ? selLen : mode === "cut" ? dur - selLen : onParts.reduce((s, p) => s + p.e - p.s, 0)) / speedN;
+  const outLen = (mode === "trim" ? selLen : mode === "cut" ? dur - selLen : mode === "join" ? (merged?.total ?? 0) : onParts.reduce((s, p) => s + p.e - p.s, 0)) / speedN;
   const lossless = isLossless(fmt);
 
   return (
     <div className="panel overflow-hidden">
       {/* file bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--border)] px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--card-alt)]">{file && isVideoFile(file) ? <FileVideo className="h-5 w-5" /> : <FileAudio className="h-5 w-5" />}</span>
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold">{file?.name}</p>
-            <p className="text-[12px] text-[color:var(--subtle)]">
-              {formatTime(dur, true)} · {file ? formatBytes(file.size) : ""} · {audio.channels.length === 1 ? "mono" : "stereo"} · peak {peakDb.toFixed(1)} dB
-            </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-[color:var(--border)] px-4 py-3 sm:px-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--card-alt)]">{file && isVideoFile(file) ? <FileVideo className="h-5 w-5" /> : <FileAudio className="h-5 w-5" />}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-semibold">{file?.name}</p>
+          <p className="truncate text-[12px] text-[color:var(--subtle)]">
+            {formatTime(dur, true)} · {file ? formatBytes(file.size) : ""} · {audio.channels.length === 1 ? "mono" : "stereo"}
+            <span className="hidden sm:inline"> · peak {peakDb.toFixed(1)} dB</span>
+          </p>
+        </div>
+        {tracks.length > 1 && (
+          <div className="order-last w-full sm:order-none sm:w-[230px]">
+            <Select size="sm" value={track} onChange={(v) => (setTrack(v), file && load(file, Number(v), true))} options={tracks.map((t) => ({ id: String(t.index), label: t.label }))} disabled={!!loading} />
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {tracks.length > 1 && (
-            <div className="w-[220px]">
-              <Select size="sm" value={track} onChange={(v) => (setTrack(v), file && load(file, Number(v), true))} options={tracks.map((t) => ({ id: String(t.index), label: t.label }))} disabled={!!loading} />
-            </div>
-          )}
-          <button type="button" className="btn btn-ghost h-9 px-3 text-[13px]" onClick={reset} disabled={!!busy}>
-            <RotateCcw className="h-3.5 w-3.5" /> New file
-          </button>
-        </div>
+        )}
+        <button type="button" className="btn btn-ghost h-9 shrink-0 px-2.5 text-[13px] sm:px-3" onClick={reset} disabled={!!busy} aria-label="Open a new file">
+          <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">New file</span>
+        </button>
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0 p-4 sm:p-6">
           {/* mode + transport */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="w-full sm:w-[330px]">
+            <div className="w-full sm:w-[440px]">
               <Segmented
                 value={mode}
-                onChange={(m) => (setMode(m), player.setRange(null))}
+                onChange={switchMode}
                 options={[
-                  { id: "trim", label: (<><Scissors className="h-3.5 w-3.5" /> Trim</>) },
-                  { id: "cut", label: (<><Trash2 className="h-3.5 w-3.5" /> Cut out</>) },
-                  { id: "split", label: (<><SplitSquareHorizontal className="h-3.5 w-3.5" /> Split</>) },
+                  { id: "trim", label: (<><Scissors className="hidden h-3.5 w-3.5 sm:block" /> Trim</>) },
+                  { id: "cut", label: (<><Trash2 className="hidden h-3.5 w-3.5 sm:block" /> Cut out</>) },
+                  { id: "split", label: (<><SplitSquareHorizontal className="hidden h-3.5 w-3.5 sm:block" /> Split</>) },
+                  { id: "join", label: (<><Combine className="hidden h-3.5 w-3.5 sm:block" /> Join{items.length > 1 ? <span className="ml-0.5 rounded-full bg-[color:var(--fg)] px-1.5 text-[10px] font-bold leading-4 text-white">{items.length}</span> : null}</>) },
                 ]}
               />
             </div>
-            <div className="flex items-center gap-1">
+            <div className={`flex items-center gap-1 ${mode === "join" ? "hidden" : ""}`}>
               <button type="button" className="icon-btn" onClick={() => zoomBy(1 / 1.5, player.time / dur)} disabled={zoom <= 1.001} aria-label="Zoom out" title="Zoom out (−)">
                 <ZoomOut className="h-4 w-4" />
               </button>
@@ -442,23 +607,42 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
           </div>
 
           <div className="mt-4 flex items-center gap-2.5">
-            <button type="button" onClick={playAll} className="flex h-11 w-11 items-center justify-center rounded-full bg-[color:var(--fg)] text-white shadow-[var(--shadow-md)] transition-transform active:scale-95" aria-label={player.playing ? "Pause" : "Play"}>
-              {player.playing ? <Pause className="h-4 w-4" fill="currentColor" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" />}
+            <button type="button" onClick={playAll} disabled={mode === "join" && !merged} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--fg)] text-white shadow-[var(--shadow-md)] transition-transform active:scale-95 disabled:opacity-40" aria-label={(mode === "join" ? joinPlayer.playing : player.playing) ? "Pause" : "Play"}>
+              {(mode === "join" ? joinPlayer.playing : player.playing) ? <Pause className="h-4 w-4" fill="currentColor" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" />}
             </button>
-            <span className="font-mono text-[13px] tabular-nums text-[color:var(--muted)]">
-              {formatTime(player.time, true)} <span className="text-[color:var(--subtle)]">/ {formatTime(dur, true)}</span>
+            <span className="whitespace-nowrap font-mono text-[13px] tabular-nums text-[color:var(--muted)]">
+              {mode === "join" ? (
+                <>
+                  {formatTime(joinPlayer.time, true)} <span className="text-[color:var(--subtle)]">/ {formatTime(merged?.total ?? 0, true)}</span>
+                </>
+              ) : (
+                <>
+                  {formatTime(player.time, true)} <span className="text-[color:var(--subtle)]">/ {formatTime(dur, true)}</span>
+                </>
+              )}
             </span>
-            {mode !== "split" && (
-              <button type="button" className="btn btn-secondary ml-auto h-9 px-3 text-[12.5px]" onClick={() => playRange(sel[0] * dur, sel[1] * dur)}>
-                <Play className="h-3.5 w-3.5" /> Play selection
-              </button>
+            {mode === "join" ? (
+              <span className="ml-auto hidden text-[11.5px] text-[color:var(--subtle)] sm:inline">{loadingItems ? "Reading files…" : "Preview of the joined file"}</span>
+            ) : (
+              <>
+                {mode !== "split" && (
+                  <button type="button" className="btn btn-secondary ml-auto h-9 px-3 text-[12.5px]" onClick={() => playRange(sel[0] * dur, sel[1] * dur)}>
+                    <Play className="h-3.5 w-3.5" /> <span className="hidden min-[400px]:inline">Play selection</span><span className="min-[400px]:hidden">Selection</span>
+                  </button>
+                )}
+                <button type="button" onClick={() => setLoop((l) => !l)} className={`icon-btn shrink-0 ${mode === "split" ? "ml-auto" : ""} ${loop ? "bg-[color:var(--fg)] text-white hover:!bg-[color:var(--brand-2)]" : ""}`} aria-pressed={loop} aria-label="Loop" title="Loop selection / part">
+                  <Repeat className="h-4 w-4" />
+                </button>
+              </>
             )}
-            <button type="button" onClick={() => setLoop((l) => !l)} className={`icon-btn ${mode === "split" ? "ml-auto" : ""} ${loop ? "bg-[color:var(--fg)] text-white hover:!bg-[color:var(--brand-2)]" : ""}`} aria-pressed={loop} title="Loop selection / part">
-              <Repeat className="h-4 w-4" />
-            </button>
           </div>
 
           {/* waveform */}
+          {mode === "join" ? (
+            <div className="mt-4 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-alt)] px-3 pb-3 pt-2 sm:px-4">
+              <Waveform peaks={mergedPeaks} markers={joinMarkers} duration={merged?.total} progress={merged ? joinPlayer.time / merged.total : 0} onSeek={(f) => merged && joinPlayer.seek(f * merged.total)} height={150} />
+            </div>
+          ) : (
           <div className="mt-4 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-alt)] px-3 pb-3 pt-2 sm:px-4">
             <Waveform
               peaks={viewPeaks}
@@ -482,15 +666,24 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
               </div>
             )}
           </div>
-          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[color:var(--subtle)]">
-            <Keyboard className="h-3.5 w-3.5" />
-            {mode === "split" ? (
-              <span>Click to move the playhead · <b>S</b> splits there · drag a marker to move it · double-click a marker to remove it</span>
-            ) : (
-              <span>Drag the handles · <b>I</b> / <b>O</b> set start / end at the playhead · Shift-drag moves the selection</span>
-            )}
-            <span>· Ctrl + wheel zooms · Space plays · Ctrl+Z undo</span>
-          </p>
+          )}
+          {mode === "join" ? (
+            <p className="mt-2 text-[11.5px] text-[color:var(--subtle)]">Tap the wave to jump. The numbers show where each clip starts.</p>
+          ) : (
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] leading-relaxed text-[color:var(--subtle)]">
+              <Keyboard className="hidden h-3.5 w-3.5 sm:block" />
+              {mode === "split" ? (
+                <span>
+                  Tap to move the playhead, then <b>Split here</b> · drag a marker to move it<span className="sm:hidden"> · Undo removes the last split</span><span className="hidden sm:inline"> · double-click a marker to remove it · <b>S</b> splits at the playhead</span>
+                </span>
+              ) : (
+                <span>
+                  Drag the handles to choose the part<span className="hidden sm:inline"> · <b>I</b> / <b>O</b> set start / end at the playhead · Shift-drag moves the selection</span>
+                </span>
+              )}
+              <span className="hidden sm:inline">· Ctrl + wheel zooms · Space plays · Ctrl+Z undo</span>
+            </p>
+          )}
 
           {silent && (
             <div className="mt-4">
@@ -502,8 +695,97 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
           )}
 
           {/* mode tools */}
-          {mode !== "split" ? (
-            <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+          {mode === "join" ? (
+            <div className="mt-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[13px] font-bold">
+                  {items.length} clip{items.length === 1 ? "" : "s"} <span className="hidden font-medium text-[color:var(--subtle)] sm:inline">· drag or use the arrows to reorder</span>
+                </p>
+                <label className="btn btn-primary h-9 cursor-pointer px-3.5 text-[12.5px]">
+                  <Plus className="h-3.5 w-3.5" /> Add files
+                  <input type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
+                </label>
+              </div>
+              <ol className="space-y-2">
+                {items.map((c, i) => (
+                  <li
+                    key={c.id}
+                    draggable
+                    onDragStart={(e) => ((dragFrom.current = i), (e.dataTransfer.effectAllowed = "move"))}
+                    onDragOver={(e) => (e.preventDefault(), setDragOver(i))}
+                    onDragLeave={() => setDragOver((d) => (d === i ? null : d))}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragFrom.current != null) moveItem(dragFrom.current, i);
+                      dragFrom.current = null;
+                      setDragOver(null);
+                    }}
+                    onDragEnd={() => setDragOver(null)}
+                    className={`flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl border bg-white p-2.5 transition-all sm:flex-nowrap ${dragOver === i ? "border-[color:var(--fg)] shadow-[var(--shadow-md)]" : "border-[color:var(--border)]"}`}
+                  >
+                    <div className="flex min-w-0 basis-full items-center gap-2.5 sm:flex-1 sm:basis-0">
+                      <GripVertical className="hidden h-4 w-4 shrink-0 cursor-grab text-[color:var(--subtle)] sm:block" aria-hidden="true" />
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11.5px] font-bold ${c.main ? "bg-[color:var(--fg)] text-white" : "bg-[color:var(--card-alt)] text-[color:var(--fg)]"}`}>{i + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-semibold">
+                          {c.name}
+                          {c.main && <span className="ml-1.5 rounded-full bg-[color:var(--card-alt)] px-1.5 py-px align-middle text-[10px] font-semibold text-[color:var(--muted)]">this file</span>}
+                        </p>
+                        <p className="truncate text-[11.5px] text-[color:var(--subtle)]">
+                          {c.status === "loading" ? "Reading…" : c.status === "error" ? <span className="text-red-700">{c.error}</span> : c.main ? `${c.sub ? c.sub + " · " : ""}${formatTime(durationOf(c.audio!), true)}` : c.sub}
+                        </p>
+                      </div>
+                      {c.status === "loading" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <MiniWave peaks={c.peaks} />}
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                      <div className="w-[88px]">
+                        <Select size="sm" value={c.vol} onChange={(v) => patchItem(c.id, { vol: v })} options={VOL_OPTIONS} disabled={c.status !== "ready"} />
+                      </div>
+                      <button type="button" className="icon-btn !h-8 !w-8" onClick={() => moveItem(i, i - 1)} disabled={i === 0} aria-label="Move up">
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" className="icon-btn !h-8 !w-8" onClick={() => moveItem(i, i + 1)} disabled={i === items.length - 1} aria-label="Move down">
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" className="icon-btn !h-8 !w-8" onClick={() => merged && c.status === "ready" && joinPlayer.playFrom(merged.starts[readyItems.indexOf(c)])} disabled={!merged || c.status !== "ready"} aria-label={`Play from clip ${i + 1}`}>
+                        <Play className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" className="icon-btn !h-8 !w-8" onClick={() => setItems((p) => p.filter((x) => x.id !== c.id))} aria-label="Remove clip">
+                        <Trash2 className="h-3.5 w-3.5 text-[color:var(--subtle)]" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {readyItems.length < 2 && !loadingItems && (
+                <Notice>
+                  Add another file to join it with {items.length ? "this one" : "your file"}. Want to join pieces of this file instead? Use <b>Split</b> first: the ticked parts show up here as separate clips.
+                </Notice>
+              )}
+              <div className="grid gap-3 rounded-2xl border border-[color:var(--border)] p-3.5 sm:grid-cols-2">
+                <div>
+                  <p className="label">Between clips</p>
+                  <div className="mt-1.5">
+                    <Segmented
+                      size="sm"
+                      value={transition}
+                      onChange={setTransition}
+                      options={[
+                        { id: "none", label: "Straight" },
+                        { id: "gap", label: "Gap" },
+                        { id: "crossfade", label: "Crossfade" },
+                      ]}
+                    />
+                  </div>
+                </div>
+                {transition !== "none" ? <Select label={transition === "gap" ? "Silence length" : "Crossfade length"} value={secs} onChange={setSecs} options={SECONDS} /> : <div className="hidden sm:block" />}
+                <div className="-mx-3 sm:col-span-2">
+                  <ToggleRow label="Even out volume" hint="Brings every clip to the same loudness first" on={evenOut} onChange={setEvenOut} />
+                </div>
+              </div>
+            </div>
+          ) : mode !== "split" ? (
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
               <TimeField label="Start" value={formatTime(sel[0] * dur, true)} onCommit={(t) => { const v = parseTime(t); if (v != null) setSel(([, e]) => [Math.max(0, Math.min(v / dur, e - 0.001)), e]); }} />
               <TimeField label="End" value={formatTime(sel[1] * dur, true)} onCommit={(t) => { const v = parseTime(t); if (v != null) setSel(([s]) => [s, Math.min(1, Math.max(v / dur, s + 0.001))]); }} />
               <button type="button" className="btn btn-secondary h-10 px-3 text-[12.5px]" onClick={() => setSel(([, e]) => [Math.min(player.time / dur, e - 0.001), e])} title="Shortcut: I">
@@ -512,7 +794,7 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
               <button type="button" className="btn btn-secondary h-10 px-3 text-[12.5px]" onClick={() => setSel(([s]) => [s, Math.max(player.time / dur, s + 0.001)])} title="Shortcut: O">
                 End at playhead
               </button>
-              <p className="text-[12.5px] text-[color:var(--muted)] sm:col-span-4">
+              <p className="col-span-2 text-[12.5px] text-[color:var(--muted)] sm:col-span-4">
                 {mode === "trim" ? (
                   <>Keeps <b className="text-[color:var(--fg)]">{formatTime(selLen, true)}</b> between the handles.</>
                 ) : (
@@ -525,9 +807,9 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
               <div className="grid gap-3 md:grid-cols-3">
                 <div className="rounded-2xl border border-[color:var(--border)] p-3.5">
                   <p className="text-[13px] font-bold">Split at playhead</p>
-                  <p className="mt-0.5 text-[11.5px] text-[color:var(--subtle)]">Play, then press S where you want a cut.</p>
+                  <p className="mt-0.5 text-[11.5px] text-[color:var(--subtle)]"><span className="sm:hidden">Play, then tap Split here where you want a cut.</span><span className="hidden sm:inline">Play, then press S where you want a cut.</span></p>
                   <button type="button" className="btn btn-primary mt-3 h-9 w-full text-[13px]" onClick={() => addMarker(player.time / dur)}>
-                    <Scissors className="h-3.5 w-3.5" /> Split here <kbd className="ml-1 rounded bg-white/20 px-1.5 text-[11px]">S</kbd>
+                    <Scissors className="h-3.5 w-3.5" /> Split here <kbd className="ml-1 hidden rounded bg-white/20 px-1.5 text-[11px] sm:inline">S</kbd>
                   </button>
                 </div>
                 <div className="rounded-2xl border border-[color:var(--border)] p-3.5">
@@ -579,7 +861,7 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
                         </button>
                         <span className="w-7 font-mono text-[12px] font-bold">{String(p.i + 1).padStart(2, "0")}</span>
                         <span className="flex-1 font-mono text-[12px] text-[color:var(--muted)]">
-                          {formatTime(p.s, true)} – {formatTime(p.e, true)} <span className="text-[color:var(--subtle)]">({formatTime(p.e - p.s, true)})</span>
+                          {formatTime(p.s, true)} – {formatTime(p.e, true)} <span className="hidden text-[color:var(--subtle)] sm:inline">({formatTime(p.e - p.s, true)})</span>
                         </span>
                         <button type="button" className="icon-btn !h-8 !w-8" onClick={() => playRange(p.s, p.e)} aria-label={`Play part ${p.i + 1}`}>
                           <Play className="h-3.5 w-3.5" />
@@ -654,7 +936,14 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
             <TextField label="Artist" value={artist} onChange={setArtist} placeholder="Your name" />
           </Collapsible>
 
-          {mode !== "split" ? (
+          {mode === "join" ? (
+            <div className="space-y-2">
+              <button type="button" className="btn btn-primary h-12 w-full text-[14.5px]" onClick={saveJoined} disabled={!merged || readyItems.length < 2 || !!busy || loadingItems}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Combine className="h-4 w-4" />} Join {readyItems.length} clips{merged ? ` (${formatTime(outLen)})` : ""}
+              </button>
+              <p className="text-[11.5px] leading-snug text-[color:var(--subtle)]">Fades, volume, speed and format above apply to the joined file. Nothing is uploaded.</p>
+            </div>
+          ) : mode !== "split" ? (
             <button type="button" className="btn btn-primary h-12 w-full text-[15px]" onClick={saveSingle} disabled={!!busy || outLen <= 0}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Save {formatTime(outLen)} {fmt.toUpperCase()}
             </button>
@@ -666,7 +955,10 @@ export function AudioEditor({ initialMode = "trim" }: { initialMode?: EditorMode
               <button type="button" className="btn btn-secondary h-11 w-full text-[14px]" onClick={saveMerged} disabled={!!busy || !onParts.length}>
                 <Combine className="h-4 w-4" /> Merge {onParts.length} part{onParts.length > 1 ? "s" : ""} into one ({formatTime(outLen)})
               </button>
-              <p className="text-[11.5px] leading-snug text-[color:var(--subtle)]">Untick parts you don&apos;t want: the ZIP skips them and the merge joins only the ticked parts, in order.</p>
+              <button type="button" className="btn btn-ghost h-10 w-full text-[13px]" onClick={() => switchMode("join")} disabled={!!busy}>
+                <Plus className="h-4 w-4" /> Join with other files <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <p className="text-[11.5px] leading-snug text-[color:var(--subtle)]">Untick parts you don&apos;t want: the ZIP skips them and the merge joins only the ticked parts, in order. Join opens them as clips you can reorder and mix with other files.</p>
             </div>
           )}
         </aside>
