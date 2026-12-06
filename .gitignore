@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# next.js build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local env files
+.env*
+!.env.example
+
+# big local test media: never deploy
+public/*.mkv
+public/*.mp4
+public/*.mov
+public/*.webm
+test-media/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+
+# engines copied from node_modules by scripts/copy-assets.mjs
+public/ffmpeg/
+public/engine/
