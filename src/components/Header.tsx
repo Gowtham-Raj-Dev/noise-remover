@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -78,7 +78,7 @@ export function Header() {
     <header
       className={`sticky top-0 z-50 w-full transition-colors duration-300 ${
         open
-          ? "border-b border-white/10 bg-[#0a0a0a]"
+          ? "border-b border-[color:var(--border)] bg-white"
           : scrolled
             ? "border-b border-[color:var(--border)] bg-white/85 shadow-[var(--shadow-sm)] backdrop-blur-xl"
             : "border-b border-transparent bg-transparent"
@@ -87,17 +87,15 @@ export function Header() {
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 lg:px-8">
         <a href="/" className="group flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label={`${SITE.name} home`}>
           <span
-            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 group-hover:rotate-[-8deg] sm:h-9 sm:w-9 ${
-              open ? "bg-white text-[#0a0a0a]" : "btn-primary"
-            }`}
+            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 group-hover:rotate-[-8deg] sm:h-9 sm:w-9 btn-primary`}
           >
             <AudioLines className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
           </span>
           <span className="flex flex-col leading-none">
-            <span className={`font-display text-[16px] font-bold tracking-tight sm:text-[17px] ${open ? "text-white" : ""}`}>
-              Noise<span className={open ? "text-white/60" : "text-gradient"}>Remover</span>
+            <span className={`font-display text-[16px] font-bold tracking-tight sm:text-[17px]`}>
+              Noise<span className="text-gradient">Remover</span>
             </span>
-            <span className={`mt-0.5 text-[9.5px] font-medium sm:text-[10px] ${open ? "text-white/45" : "text-[color:var(--subtle)]"}`}>by {SITE.brand}</span>
+            <span className={`mt-0.5 text-[9.5px] font-medium sm:text-[10px] text-[color:var(--subtle)]`}>by {SITE.brand}</span>
           </span>
         </a>
 
@@ -119,13 +117,13 @@ export function Header() {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <a
             href="/voice-enhancer/"
-            className={`btn h-8 px-3 text-[12px] sm:h-9 sm:px-4 sm:text-[13px] ${open ? "bg-white text-[#0a0a0a] hover:bg-white/90" : "btn-primary"}`}
+            className={`btn h-8 px-3 text-[12px] sm:h-9 sm:px-4 sm:text-[13px] btn-primary`}
           >
             <Sparkles className="h-3.5 w-3.5" /> Enhance voice
           </a>
           <button
             type="button"
-            className={`icon-btn lg:hidden ${open ? "!bg-white/10 !text-white hover:!bg-white/15" : ""}`}
+            className={`icon-btn lg:hidden ${open ? "bg-[color:var(--card-alt)]" : ""}`}
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="mobile-menu"
@@ -139,7 +137,7 @@ export function Header() {
       {open && (
         <div
           id="mobile-menu"
-          className="fixed inset-x-0 bottom-0 top-14 overflow-y-auto overscroll-contain bg-[#0a0a0a] text-white sm:top-16 lg:hidden"
+          className="menu-scroll fixed inset-x-0 bottom-0 top-14 overflow-y-auto overscroll-contain bg-[#0a0a0a] text-white sm:top-16 lg:hidden"
         >
           <div className="animate-fade-up mx-auto grid max-w-7xl gap-7 px-4 pb-10 pt-5 sm:grid-cols-2 sm:px-6">
             <div>
