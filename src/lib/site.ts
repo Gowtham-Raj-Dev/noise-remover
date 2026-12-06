@@ -1,4 +1,4 @@
-﻿const IS_PROD = process.env.NODE_ENV === "production";
+const IS_PROD = process.env.NODE_ENV === "production";
 
 export const SITE = {
   name: "Noise Remover",
@@ -24,7 +24,7 @@ export const OG_IMAGE = {
 } as const;
 
 /** Google Analytics 4 measurement ID for this site (create a property, paste it here; empty = off). */
-export const GA_ID = "";
+export const GA_ID = "G-65L0LB1CJT";
 
 export type Tool = { slug: string; name: string; short: string; href: string; blurb: string };
 
