@@ -24,7 +24,7 @@ export const OG_IMAGE = {
 } as const;
 
 /** Google Analytics 4 measurement ID for this site (create a property, paste it here; empty = off). */
-export const GA_ID = "G-65L0LB1CJT";
+export const GA_ID = "G-XT2WW1PRZE";
 
 export type Tool = { slug: string; name: string; short: string; href: string; blurb: string };
 
