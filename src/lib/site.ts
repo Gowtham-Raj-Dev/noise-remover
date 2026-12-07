@@ -75,5 +75,7 @@ export const NETWORK_LINKS: readonly { label: string; href: string; title?: stri
   { label: "Toolkit – Free Online Tools", href: "https://toolkit.codelove.in", title: "Free online file, image & developer converters" },
   { label: "Webly – Website Tools", href: "https://webly.codelove.in", title: "Free website tools: analytics, SEO audit & site checks" },
   { label: "Minisites – Small Website", href: "https://minisites.codelove.in", title: "Free small website builder — your own site at minisites.codelove.in/yourname" },
+  { label: "Audio to Text", href: "https://audiototext.codelove.in", title: "Free audio & video to text with timestamps: Tamil, Tanglish, English" },
+  { label: "Audio Translator", href: "https://audiotranslator.codelove.in", title: "Free Tamil audio & video to English text, subtitles and voice" },
   { label: "CodeLove Apps", href: "https://apps.codelove.in", title: "Free Android games and tools (APK)" },
 ];
