@@ -10,6 +10,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { SITE, OG_IMAGE, GA_ID } from "@/lib/site";
 import { siteJsonLd } from "@/lib/seo";
 import { ADSENSE_CLIENT } from "@/lib/adsense";
+import { ADMAVEN_SCRIPT } from "@/lib/admaven";
 
 // Body: Geist. Headings: Bricolage Grotesque. Numbers and timecodes: Geist Mono. Same as Video Cut.
 const body = Geist({ subsets: ["latin"], variable: "--font-body", display: "swap" });
@@ -87,6 +88,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <link rel="sitemap" type="application/xml" href={`${SITE.url}/sitemap.xml`} />
         {ADSENSE_CLIENT ? <meta name="google-adsense-account" content={ADSENSE_CLIENT} /> : null}
+        {/* AdMaven Pop + Floater: switch on or off in src/lib/admaven.ts */}
+        {ADMAVEN_SCRIPT ? <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: ADMAVEN_SCRIPT }} /> : null}
       </head>
       <body className="flex min-h-screen flex-col bg-[color:var(--bg)] font-sans text-[color:var(--fg)]">
         {GA_ID ? (
